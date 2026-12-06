@@ -5,15 +5,16 @@ import simd
 
 enum FabricaCena {
     private static let amarelo = UIColor(red: 0.98, green: 0.78, blue: 0.16, alpha: 1)
-    private static let folha = UIColor(red: 0.12, green: 0.48, blue: 0.23, alpha: 1)
     private static let tinta = UIColor(red: 0.09, green: 0.16, blue: 0.09, alpha: 1)
 
-    static func marcador(em ponto: SIMD3<Float>) -> AnchorEntity {
+    static func marcador(em ponto: SIMD3<Float>, indice: Int, cor: UIColor) -> AnchorEntity {
         let ancora = AnchorEntity(world: ponto)
+        ancora.name = "planta-\(indice)"
         let esfera = ModelEntity(
             mesh: .generateSphere(radius: 0.012),
-            materials: [UnlitMaterial(color: folha)]
+            materials: [UnlitMaterial(color: cor)]
         )
+        esfera.name = "planta-\(indice)"
         let anel = ModelEntity(
             mesh: malhaCilindro(altura: 0.003, raio: 0.028),
             materials: [UnlitMaterial(color: .white)]

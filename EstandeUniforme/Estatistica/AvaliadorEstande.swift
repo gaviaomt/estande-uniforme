@@ -296,6 +296,27 @@ enum AvaliadorEstande {
         }
     }
 
+    /// Um resumo por linha e o combinado, que junta os espaçamentos de todas.
+    static func resumosPorLinha(
+        espacamentosPorLinha: [[Double]],
+        xrefCm: Double,
+        espacamentoEntreLinhasCm: Double
+    ) -> (linhas: [ResumoEstande], combinado: ResumoEstande) {
+        let linhas = espacamentosPorLinha.map {
+            resumir(
+                espacamentosCm: $0,
+                xrefCm: xrefCm,
+                espacamentoEntreLinhasCm: espacamentoEntreLinhasCm
+            )
+        }
+        let combinado = resumir(
+            espacamentosCm: espacamentosPorLinha.flatMap { $0 },
+            xrefCm: xrefCm,
+            espacamentoEntreLinhasCm: espacamentoEntreLinhasCm
+        )
+        return (linhas, combinado)
+    }
+
     static func avisoTamanho(quantidadeEspacamentos: Int) -> String? {
         if quantidadeEspacamentos <= 0 { return nil }
         if quantidadeEspacamentos < 10 {

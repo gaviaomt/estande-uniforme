@@ -15,16 +15,34 @@ struct LinhaAmostra: View {
                 Spacer(minLength: 8)
                 SeloQualidade(qualidade: resumo.qualidade, compacto: true)
             }
+            if !amostra.variedade.isEmpty, amostra.variedade.caseInsensitiveCompare(amostra.nome) != .orderedSame {
+                Text(amostra.variedade)
+                    .font(.subheadline)
+                    .foregroundStyle(CoresCampo.folha)
+            }
             Text(FormatoCampo.data(amostra.criadaEm))
                 .font(.caption)
                 .foregroundStyle(CoresCampo.tintaSuave)
-            Text("Média \(FormatoCampo.cm(resumo.mediaCm)) cm · \(FormatoCampo.percentual(resumo.percentualNormais)) normais")
+            Text(subtitulo(amostra, resumo: resumo))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    private func subtitulo(_ amostra: Amostra, resumo: ResumoEstande) -> String {
+        var partes: [String] = []
+        if amostra.sementesInformadas > 0 {
+            partes.append("\(FormatoCampo.numeroCSV(amostra.sementesInformadas, casas: 1)) sem./m")
+        }
+        if amostra.quantidadeLinhas > 1 {
+            partes.append("\(amostra.quantidadeLinhas) linhas")
+        }
+        partes.append("Média \(FormatoCampo.cm(resumo.mediaCm)) cm")
+        partes.append("\(FormatoCampo.percentual(resumo.percentualNormais)) normais")
+        return partes.joined(separator: " · ")
     }
 }
 
@@ -37,7 +55,10 @@ struct HistoricoView: View {
     private var filtradas: [Amostra] {
         let termo = busca.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !termo.isEmpty else { return amostras }
-        return amostras.filter { $0.nome.localizedCaseInsensitiveContains(termo) }
+        return amostras.filter {
+            $0.nome.localizedCaseInsensitiveContains(termo)
+                || $0.variedade.localizedCaseInsensitiveContains(termo)
+        }
     }
 
     var body: some View {
@@ -60,7 +81,7 @@ struct HistoricoView: View {
         }
         .background(CoresCampo.fundo.ignoresSafeArea())
         .navigationTitle("Histórico")
-        .searchable(text: $busca, prompt: "Buscar talhão")
+        .searchable(text: $busca, prompt: "Buscar variedade")
         .confirmationDialog(
             "Apagar esta amostra?",
             isPresented: apagandoAberto,

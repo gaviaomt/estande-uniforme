@@ -9,13 +9,15 @@ private struct ItemManual: Identifiable {
 struct MedicaoManualTela: View {
     let config: ConfiguracaoAmostra
     var espacamentosIniciais: [Double] = []
+    var espacamentosIniciaisPorLinha: [[Double]] = []
     var aoSalvar: (UUID) -> Void
 
     @Environment(\.modelContext) private var contexto
     @Environment(\.dismiss) private var dismiss
     @StateObject private var localizador = ServicoLocalizacao()
     @State private var texto = ""
-    @State private var itens: [ItemManual] = []
+    @State private var linhaVisivel = 0
+    @State private var itens: [[ItemManual]]
     @State private var mensagem: String?
     @State private var confirmarSaida = false
     @State private var confirmarLimpar = false
@@ -23,7 +25,28 @@ struct MedicaoManualTela: View {
     @State private var salvou = false
     @FocusState private var foco: CampoFoco?
 
-    private var espacamentos: [Double] { itens.map(\.cm) }
+    init(
+        config: ConfiguracaoAmostra,
+        espacamentosIniciais: [Double] = [],
+        espacamentosIniciaisPorLinha: [[Double]] = [],
+        aoSalvar: @escaping (UUID) -> Void
+    ) {
+        self.config = config
+        self.espacamentosIniciais = espacamentosIniciais
+        self.espacamentosIniciaisPorLinha = espacamentosIniciaisPorLinha
+        self.aoSalvar = aoSalvar
+        let quantidade = max(config.quantidadeLinhas, 1)
+        var listas = Array(repeating: [ItemManual](), count: quantidade)
+        let origem = espacamentosIniciaisPorLinha.isEmpty ? [espacamentosIniciais] : espacamentosIniciaisPorLinha
+        for (indice, grupo) in origem.enumerated() where indice < listas.count {
+            listas[indice] = grupo.map { ItemManual(cm: $0) }
+        }
+        _itens = State(initialValue: listas)
+    }
+
+    private var espacamentos: [Double] { itens[linhaVisivel].map(\.cm) }
+
+    private var totalEspacamentos: Int { itens.reduce(0) { $0 + $1.count } }
 
     private var resumo: ResumoEstande {
         AvaliadorEstande.resumir(
@@ -50,6 +73,28 @@ struct MedicaoManualTela: View {
                 }
             }
 
+            if itens.count > 1 {
+                Section("Linha") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(itens.indices, id: \.self) { indice in
+                                Button {
+                                    linhaVisivel = indice
+                                } label: {
+                                    Text("Linha \(indice + 1)")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(linhaVisivel == indice ? CoresCampo.linha(indice) : CoresCampo.cartao, in: Capsule())
+                                        .foregroundStyle(linhaVisivel == indice ? Color.white : Color.primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+
             Section("Espaçamento") {
                 HStack(spacing: 12) {
                     TextField("cm", text: $texto)
@@ -73,12 +118,12 @@ struct MedicaoManualTela: View {
                 }
             }
 
-            if !itens.isEmpty {
+            if !itens[linhaVisivel].isEmpty {
                 Section("Resumo") {
                     HStack {
                         SeloQualidade(qualidade: resumo.qualidade, compacto: true)
                         Spacer()
-                        Text("\(itens.count) espaçamentos")
+                        Text("\(itens[linhaVisivel].count) espaçamentos")
                             .font(.subheadline)
                             .foregroundStyle(CoresCampo.tintaSuave)
                     }
@@ -90,7 +135,7 @@ struct MedicaoManualTela: View {
                     .font(.subheadline)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
-                    if let aviso = AvaliadorEstande.avisoTamanho(quantidadeEspacamentos: itens.count) {
+                    if let aviso = AvaliadorEstande.avisoTamanho(quantidadeEspacamentos: itens[linhaVisivel].count) {
                         Text(aviso)
                             .font(.caption)
                             .foregroundStyle(CoresCampo.tintaSuave)
@@ -99,7 +144,7 @@ struct MedicaoManualTela: View {
                 }
 
                 Section("Na ordem da linha") {
-                    ForEach(Array(itens.enumerated()), id: \.element.id) { indice, item in
+                    ForEach(Array(itens[linhaVisivel].enumerated()), id: \.element.id) { indice, item in
                         HStack {
                             Text("\(indice + 1)")
                                 .foregroundStyle(.secondary)
@@ -117,7 +162,7 @@ struct MedicaoManualTela: View {
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
-                                itens.removeAll { $0.id == item.id }
+                                itens[linhaVisivel].removeAll { $0.id == item.id }
                             } label: {
                                 Label("Apagar", systemImage: "trash")
                             }
@@ -140,7 +185,7 @@ struct MedicaoManualTela: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(CoresCampo.folha)
-            .disabled(itens.isEmpty)
+            .disabled(totalEspacamentos == 0)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
             .background(.ultraThinMaterial)
@@ -152,17 +197,17 @@ struct MedicaoManualTela: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button {
-                        itens.removeLast()
+                        itens[linhaVisivel].removeLast()
                     } label: {
                         Label("Desfazer último", systemImage: "arrow.uturn.backward")
                     }
-                    .disabled(itens.isEmpty)
+                    .disabled(itens[linhaVisivel].isEmpty)
                     Button(role: .destructive) {
                         confirmarLimpar = true
                     } label: {
                         Label("Apagar todos", systemImage: "trash")
                     }
-                    .disabled(itens.isEmpty)
+                    .disabled(itens[linhaVisivel].isEmpty)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -185,16 +230,13 @@ struct MedicaoManualTela: View {
             Text("Os espaçamentos digitados ainda não foram salvos.")
         }
         .confirmationDialog("Apagar todos os espaçamentos?", isPresented: $confirmarLimpar, titleVisibility: .visible) {
-            Button("Apagar", role: .destructive) { itens.removeAll() }
+            Button("Apagar", role: .destructive) { itens[linhaVisivel].removeAll() }
             Button("Cancelar", role: .cancel) {}
         }
         .onAppear {
-            if itens.isEmpty && !espacamentosIniciais.isEmpty {
-                itens = espacamentosIniciais.map { ItemManual(cm: $0) }
-            }
             if config.registrarLocalizacao { localizador.pedir() }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: itens.count)
+        .sensoryFeedback(.impact(weight: .medium), trigger: totalEspacamentos)
     }
 
     private var erroAberto: Binding<Bool> {
@@ -214,13 +256,13 @@ struct MedicaoManualTela: View {
             mensagem = "Valor acima de 10 m. Confira a leitura da trena."
             return
         }
-        itens.append(ItemManual(cm: valor))
+        itens[linhaVisivel].append(ItemManual(cm: valor))
         texto = ""
         mensagem = nil
     }
 
     private func pedirSaida() {
-        if !itens.isEmpty && !salvou {
+        if totalEspacamentos > 0 && !salvou {
             confirmarSaida = true
         } else {
             dismiss()
@@ -232,7 +274,7 @@ struct MedicaoManualTela: View {
         do {
             let id = try GravadorAmostra.gravar(
                 config: config,
-                espacamentosCm: espacamentos,
+                espacamentosPorLinha: itens.map { $0.map(\.cm) },
                 origem: OrigemMedicao.manual,
                 usouLiDAR: false,
                 latitude: localizador.coordenada?.latitude,

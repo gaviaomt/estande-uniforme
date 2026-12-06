@@ -26,6 +26,25 @@ enum CoresCampo {
             : UIColor(red: 0.29, green: 0.33, blue: 0.27, alpha: 1)
     })
 
+    static let linhasUI: [UIColor] = [
+        UIColor(red: 0.12, green: 0.48, blue: 0.23, alpha: 1),
+        UIColor(red: 0.13, green: 0.40, blue: 0.72, alpha: 1),
+        UIColor(red: 0.85, green: 0.45, blue: 0.08, alpha: 1),
+        UIColor(red: 0.48, green: 0.28, blue: 0.68, alpha: 1),
+        UIColor(red: 0.70, green: 0.16, blue: 0.22, alpha: 1),
+        UIColor(red: 0.05, green: 0.55, blue: 0.55, alpha: 1),
+        UIColor(red: 0.55, green: 0.40, blue: 0.08, alpha: 1),
+        UIColor(red: 0.75, green: 0.30, blue: 0.55, alpha: 1)
+    ]
+
+    static func linha(_ indice: Int) -> Color {
+        Color(uiColor: linhasUI[indice % linhasUI.count])
+    }
+
+    static func linhaUI(_ indice: Int) -> UIColor {
+        linhasUI[indice % linhasUI.count]
+    }
+
     static func classe(_ classe: ClasseEspacamento) -> Color {
         switch classe {
         case .normal: return normal

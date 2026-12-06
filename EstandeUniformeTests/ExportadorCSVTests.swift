@@ -48,14 +48,19 @@ final class ExportadorCSVTests: XCTestCase {
                 usouLiDAR: true,
                 latitude: -15.78,
                 longitude: -47.93,
-                resumo: resumo
+                resumo: resumo,
+                variedade: "TMG 2383",
+                sementesPorMetro: 14.5
             )
         )
 
-        XCTAssertTrue(csv.hasPrefix("\u{FEFF}ordem;espacamento_cm;classe\n"))
-        XCTAssertTrue(csv.contains("1;18,4;normal"))
-        XCTAssertTrue(csv.contains("2;4,0;dupla"))
-        XCTAssertTrue(csv.contains("3;40,0;falha"))
+        XCTAssertTrue(csv.hasPrefix("\u{FEFF}linha;ordem;espacamento_cm;classe\n"))
+        XCTAssertTrue(csv.contains("1;1;18,4;normal"))
+        XCTAssertTrue(csv.contains("1;2;4,0;dupla"))
+        XCTAssertTrue(csv.contains("1;3;40,0;falha"))
+        XCTAssertTrue(csv.contains("variedade;TMG 2383"))
+        XCTAssertTrue(csv.contains("sementes_por_metro;14,5"))
+        XCTAssertTrue(csv.contains("quantidade_linhas;1"))
         XCTAssertTrue(csv.contains("campo;valor"))
         XCTAssertTrue(csv.contains("nome;\"Talhão \"\"A\"\"; norte\""))
         XCTAssertTrue(csv.contains("usou_lidar;sim"))
@@ -65,6 +70,34 @@ final class ExportadorCSVTests: XCTestCase {
         let criterio = try XCTUnwrap(csv.split(separator: "\n").first { $0.hasPrefix("criterio;") })
         XCTAssertTrue(criterio.hasPrefix("criterio;\""))
         XCTAssertTrue(criterio.contains(";"))
+    }
+
+    func testCSVSeparaLinhas() throws {
+        let resumo = AvaliadorEstande.resumir(
+            espacamentosCm: [7, 12, 7],
+            xrefCm: 7,
+            espacamentoEntreLinhasCm: 50
+        )
+        let csv = ExportadorCSV.conteudo(
+            DadosExportacao(
+                nome: "TMG 2383",
+                variedade: "TMG 2383",
+                sementesPorMetro: 14,
+                quantidadeLinhas: 2,
+                data: Date(timeIntervalSince1970: 1_700_000_000),
+                origem: "manual",
+                usouLiDAR: false,
+                latitude: nil,
+                longitude: nil,
+                resumo: resumo,
+                linhasDosEspacamentos: [1, 1, 2]
+            )
+        )
+        XCTAssertTrue(csv.contains("1;1;7,0;"))
+        XCTAssertTrue(csv.contains("1;2;12,0;"))
+        XCTAssertTrue(csv.contains("2;1;7,0;"))
+        XCTAssertTrue(csv.contains("quantidade_linhas;2"))
+        XCTAssertTrue(csv.contains("sementes_por_metro;14,0"))
     }
 
     func testNomeDeArquivo() {

@@ -6,38 +6,29 @@ struct ConfiguracaoAmostra: Hashable {
     var espacamentoEntreLinhasCm: Double
     var plantasPorMetroAlvo: Double?
     var registrarLocalizacao: Bool
+    var variedade: String = ""
+    var sementesPorMetro: Double = 0
+    var quantidadeLinhas: Int = 1
 }
 
-struct PresetCultura: Identifiable, Hashable {
-    let id: String
-    let nome: String
-    let xrefCm: Double
-    let linhaCm: Double
+/// Valores iniciais da tela de avaliar. O padrão é uma linha a 45 cm.
+struct RascunhoMedicao: Equatable {
+    var sementesPorMetro: Double = 14
+    var variedade: String = ""
+    var linhaCm: Double = 45
+    var quantidadeLinhas: Int = 1
 
-    static let todos: [PresetCultura] = [
-        PresetCultura(id: "milho45", nome: "Milho · 45 cm", xrefCm: 30, linhaCm: 45),
-        PresetCultura(id: "milho90", nome: "Milho · 90 cm", xrefCm: 20, linhaCm: 90),
-        PresetCultura(id: "soja45", nome: "Soja · 45 cm", xrefCm: 8, linhaCm: 45)
-    ]
-}
-
-enum ModoAlvo: String, CaseIterable, Identifiable {
-    case centimetros
-    case plantasPorMetro
-
-    var id: String { rawValue }
-
-    var titulo: String {
-        switch self {
-        case .centimetros: return "Centímetros"
-        case .plantasPorMetro: return "Plantas por metro"
-        }
-    }
+    static let captura = RascunhoMedicao(
+        sementesPorMetro: 14,
+        variedade: "TMG 2383",
+        linhaCm: 45,
+        quantidadeLinhas: 3
+    )
 }
 
 enum CampoFoco: Hashable {
-    case alvo
+    case sementes
     case linha
-    case nome
+    case variedade
     case manual
 }

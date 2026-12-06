@@ -19,7 +19,11 @@ struct MedicaoARTela: View {
     init(config: ConfiguracaoAmostra, aoSalvar: @escaping (UUID) -> Void) {
         self.config = config
         self.aoSalvar = aoSalvar
-        _sessao = State(initialValue: SessaoCampo(xrefCm: config.xrefCm, linhaCm: config.espacamentoEntreLinhasCm))
+        _sessao = State(initialValue: SessaoCampo(
+            xrefCm: config.xrefCm,
+            linhaCm: config.espacamentoEntreLinhasCm,
+            quantidadeLinhas: config.quantidadeLinhas
+        ))
     }
 
     var body: some View {
@@ -106,10 +110,18 @@ struct MedicaoARTela: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
+            if sessao.quantidadeLinhas > 1 {
+                contagemDeLinhas
+            }
             if sessao.espacamentosCm.isEmpty {
-                Text("Alvo \(FormatoCampo.cm(config.xrefCm)) cm · linha \(FormatoCampo.cm(config.espacamentoEntreLinhasCm)) cm")
+                Text("Xref \(FormatoCampo.cm(config.xrefCm)) cm · \(FormatoCampo.cm(config.espacamentoEntreLinhasCm)) entre linhas")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
+                if config.quantidadeLinhas > 1 {
+                    Text("Toque um marcador para passá-lo à próxima linha.")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.75))
+                }
                 Text(TextoLimites.frase(xrefCm: config.xrefCm))
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.75))
@@ -138,6 +150,21 @@ struct MedicaoARTela: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var contagemDeLinhas: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<sessao.quantidadeLinhas, id: \.self) { indice in
+                let total = indice < sessao.contagemPorLinha.count ? sessao.contagemPorLinha[indice] : 0
+                Text("L\(indice + 1) \(total)")
+                    .font(.caption.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(CoresCampo.linha(indice), in: Capsule())
+            }
+        }
     }
 
     private var hudNumeros: some View {
@@ -234,6 +261,9 @@ struct MedicaoARTela: View {
         }
         let plantas = sessao.quantidadePontos == 1 ? "1 planta" : "\(sessao.quantidadePontos) plantas"
         let espacos = sessao.espacamentosCm.count == 1 ? "1 espaçamento" : "\(sessao.espacamentosCm.count) espaçamentos"
+        if sessao.quantidadeLinhas > 1 {
+            return "\(plantas) · \(sessao.quantidadeLinhas) linhas · \(espacos)"
+        }
         return "\(plantas) · \(espacos)"
     }
 
@@ -326,7 +356,7 @@ struct MedicaoARTela: View {
         do {
             let id = try GravadorAmostra.gravar(
                 config: config,
-                espacamentosCm: sessao.espacamentosCm,
+                espacamentosPorLinha: sessao.espacamentosPorLinha,
                 origem: OrigemMedicao.camera,
                 usouLiDAR: sessao.possuiLiDAR,
                 latitude: localizador.coordenada?.latitude,

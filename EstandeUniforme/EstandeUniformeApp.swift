@@ -21,15 +21,17 @@ struct EstandeUniformeApp: App {
 }
 
 struct ConteudoPrincipal: View {
+    var rascunho = RascunhoMedicao()
     @State private var aba: Int
 
-    init(abaInicial: Int = 0) {
+    init(abaInicial: Int = 0, rascunho: RascunhoMedicao = RascunhoMedicao()) {
+        self.rascunho = rascunho
         _aba = State(initialValue: abaInicial)
     }
 
     var body: some View {
         TabView(selection: $aba) {
-            AbaAvaliar()
+            AbaAvaliar(rascunho: rascunho)
                 .tabItem {
                     Label("Avaliar", systemImage: "viewfinder")
                 }
@@ -53,11 +55,12 @@ enum Destino: Hashable {
 }
 
 struct AbaAvaliar: View {
+    var rascunho = RascunhoMedicao()
     @State private var caminho = NavigationPath()
 
     var body: some View {
         NavigationStack(path: $caminho) {
-            TelaInicial(caminho: $caminho)
+            TelaInicial(caminho: $caminho, rascunho: rascunho)
                 .navigationDestination(for: Destino.self) { destino in
                     switch destino {
                     case .realidadeAumentada(let config):

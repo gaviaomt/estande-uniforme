@@ -11,8 +11,11 @@ import UIKit
 final class SessaoCampo {
     let xrefCm: Double
     let linhaCm: Double
+    let quantidadeLinhas: Int
 
     private(set) var espacamentosCm: [Double] = []
+    private(set) var espacamentosPorLinha: [[Double]] = []
+    private(set) var contagemPorLinha: [Int] = []
     private(set) var quantidadePontos = 0
     private(set) var temPrevia = false
     private(set) var possuiLiDAR = false
@@ -26,6 +29,8 @@ final class SessaoCampo {
     @ObservationIgnored private var inscricao: (any Cancellable)?
     @ObservationIgnored private var delegadoCoaching: DelegadoCoaching?
     @ObservationIgnored private var pontos: [SIMD3<Float>] = []
+    @ObservationIgnored private var linhaForcada: [Int?] = []
+    @ObservationIgnored private var linhasAtribuidas: [Int] = []
     @ObservationIgnored private var marcadores: [AnchorEntity] = []
     @ObservationIgnored private var linhas: [AnchorEntity] = []
     @ObservationIgnored private var rotulos: [Entity] = []
@@ -44,9 +49,12 @@ final class SessaoCampo {
         )
     }
 
-    init(xrefCm: Double, linhaCm: Double) {
+    init(xrefCm: Double, linhaCm: Double, quantidadeLinhas: Int = 1) {
         self.xrefCm = xrefCm
         self.linhaCm = linhaCm
+        self.quantidadeLinhas = min(8, max(1, quantidadeLinhas))
+        self.contagemPorLinha = Array(repeating: 0, count: self.quantidadeLinhas)
+        self.espacamentosPorLinha = Array(repeating: [], count: self.quantidadeLinhas)
     }
 
     func anexar(_ view: SuperficieAR) {
@@ -54,14 +62,24 @@ final class SessaoCampo {
         arView = view
 
         let delegado = DelegadoCoaching()
-        delegado.aoAtivar = { [weak self] in self?.coachingAtivo = true }
-        delegado.aoDesativar = { [weak self] in self?.coachingAtivo = false }
+        delegado.aoAtivar = { [weak self] in
+            self?.coachingAtivo = true
+            self?.arView?.coaching.isUserInteractionEnabled = true
+        }
+        delegado.aoDesativar = { [weak self] in
+            self?.coachingAtivo = false
+            self?.arView?.coaching.isUserInteractionEnabled = false
+        }
         delegado.aoReiniciar = { [weak self] in self?.reiniciarRastreio() }
         delegadoCoaching = delegado
         view.coaching.delegate = delegado
         view.coaching.session = view.session
         view.coaching.goal = .horizontalPlane
         view.coaching.activatesAutomatically = true
+        view.coaching.isUserInteractionEnabled = false
+        view.aoToque = { [weak self] ponto in
+            self?.tocar(ponto)
+        }
 
         inscricao?.cancel()
         inscricao = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
@@ -103,52 +121,62 @@ final class SessaoCampo {
             return
         }
 
-        if let anterior = pontos.last {
-            let cm = GeometriaCampo.distanciaHorizontalCm(anterior, ponto)
+        if let proximo = pontos.min(by: { GeometriaCampo.distanciaHorizontalCm($0, ponto) < GeometriaCampo.distanciaHorizontalCm($1, ponto) }) {
+            let cm = GeometriaCampo.distanciaHorizontalCm(proximo, ponto)
             if cm < 1 {
-                alerta = "Ponto quase no mesmo lugar do anterior. Avance até a próxima planta."
+                alerta = "Ponto quase no mesmo lugar de uma planta já marcada."
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 return
             }
             if cm > 1_000 {
-                alerta = "Esse ponto ficou a \(FormatoCampo.metros(cm / 100)) do anterior. Aproxime o iPhone da base da planta."
+                alerta = "Esse ponto ficou a \(FormatoCampo.metros(cm / 100)) da planta mais próxima. Aproxime o iPhone da base."
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 return
             }
-            guard let arView else { return }
-            let (linha, rotulo) = FabricaCena.linha(de: anterior, ate: ponto, distanciaCm: cm)
-            arView.scene.addAnchor(linha)
-            linhas.append(linha)
-            rotulos.append(rotulo)
-            espacamentosCm = espacamentosCm + [cm]
         }
 
         guard let arView else { return }
-        let marcador = FabricaCena.marcador(em: ponto)
+        let indice = pontos.count
+        let marcador = FabricaCena.marcador(em: ponto, indice: indice, cor: CoresCampo.linhaUI(0))
         arView.scene.addAnchor(marcador)
         marcadores.append(marcador)
         pontos.append(ponto)
+        linhaForcada.append(nil)
         quantidadePontos = pontos.count
         alerta = nil
+        atualizarAtribuicao()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
     func desfazer() {
         guard !pontos.isEmpty else { return }
-        if pontos.count >= 2, let linha = linhas.popLast() {
-            arView?.scene.removeAnchor(linha)
-            rotulos.removeLast()
-            var copia = espacamentosCm
-            copia.removeLast()
-            espacamentosCm = copia
-        }
         if let marcador = marcadores.popLast() {
             arView?.scene.removeAnchor(marcador)
         }
         pontos.removeLast()
+        linhaForcada.removeLast()
         quantidadePontos = pontos.count
         alerta = nil
+        atualizarAtribuicao()
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    /// Toque num marcador passa a planta para a próxima linha e fixa essa escolha.
+    func tocar(_ pontoTela: CGPoint) {
+        guard let arView, let entidade = arView.entity(at: pontoTela) else { return }
+        var no: Entity? = entidade
+        while let atual = no {
+            if atual.name.hasPrefix("planta-"),
+               let indice = Int(atual.name.dropFirst("planta-".count)),
+               pontos.indices.contains(indice) {
+                let atualLinha = indice < linhasAtribuidas.count ? linhasAtribuidas[indice] : 0
+                linhaForcada[indice] = (atualLinha + 1) % quantidadeLinhas
+                atualizarAtribuicao()
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                return
+            }
+            no = atual.parent
+        }
     }
 
     func definirMalha(_ ligada: Bool) {
@@ -167,10 +195,14 @@ final class SessaoCampo {
         linhas.removeAll()
         rotulos.removeAll()
         pontos.removeAll()
+        linhaForcada.removeAll()
+        linhasAtribuidas.removeAll()
         ancoraPrevia = nil
         esferaPrevia = nil
         ultimaPrevia = nil
         espacamentosCm = []
+        espacamentosPorLinha = Array(repeating: [], count: quantidadeLinhas)
+        contagemPorLinha = Array(repeating: 0, count: quantidadeLinhas)
         quantidadePontos = 0
         temPrevia = false
         alerta = nil
@@ -286,15 +318,78 @@ final class SessaoCampo {
     private func reconstruir() {
         guard let arView else { return }
         for (indice, ponto) in pontos.enumerated() {
-            let marcador = FabricaCena.marcador(em: ponto)
+            let marcador = FabricaCena.marcador(em: ponto, indice: indice, cor: CoresCampo.linhaUI(0))
             arView.scene.addAnchor(marcador)
             marcadores.append(marcador)
-            if indice > 0 {
-                let anterior = pontos[indice - 1]
-                let cm = GeometriaCampo.distanciaHorizontalCm(anterior, ponto)
-                let (linha, rotulo) = FabricaCena.linha(de: anterior, ate: ponto, distanciaCm: cm)
-                arView.scene.addAnchor(linha)
-                linhas.append(linha)
+        }
+        atualizarAtribuicao()
+    }
+
+    private func atualizarAtribuicao() {
+        let plano = pontos.map { SIMD2<Double>(Double($0.x), Double($0.z)) }
+        let ajuste = GeometriaCampo.atribuirLinhas(
+            pontos: plano,
+            quantidadeLinhas: quantidadeLinhas,
+            espacamentoEntreLinhasM: linhaCm / 100
+        )
+        var atribuidas = ajuste.linhas
+        if atribuidas.count < pontos.count {
+            atribuidas.append(contentsOf: Array(repeating: 0, count: pontos.count - atribuidas.count))
+        }
+        for indice in atribuidas.indices {
+            if indice < linhaForcada.count, let forcada = linhaForcada[indice] {
+                atribuidas[indice] = min(max(forcada, 0), quantidadeLinhas - 1)
+            }
+        }
+        linhasAtribuidas = atribuidas
+        var contagem = Array(repeating: 0, count: quantidadeLinhas)
+        for linha in atribuidas where linha >= 0 && linha < contagem.count {
+            contagem[linha] += 1
+        }
+        contagemPorLinha = contagem
+        let grupos = GeometriaCampo.espacamentosCm(
+            pontos: plano,
+            linhas: atribuidas,
+            quantidadeLinhas: quantidadeLinhas,
+            direcao: ajuste.direcao
+        )
+        espacamentosPorLinha = grupos
+        espacamentosCm = grupos.flatMap { $0 }
+        recolorirMarcadores()
+        redesenharConexoes(direcao: ajuste.direcao, plano: plano, linhasDasPlantas: atribuidas)
+    }
+
+    private func recolorirMarcadores() {
+        for (indice, ancora) in marcadores.enumerated() {
+            let linha = indice < linhasAtribuidas.count ? linhasAtribuidas[indice] : 0
+            let cor = CoresCampo.linhaUI(linha)
+            for filho in ancora.children {
+                guard let modelo = filho as? ModelEntity, filho.name.hasPrefix("planta-") else { continue }
+                modelo.model?.materials = [UnlitMaterial(color: cor)]
+            }
+        }
+    }
+
+    private func redesenharConexoes(direcao: SIMD2<Double>, plano: [SIMD2<Double>], linhasDasPlantas: [Int]) {
+        for ancora in linhas {
+            arView?.scene.removeAnchor(ancora)
+        }
+        linhas.removeAll()
+        rotulos.removeAll()
+        guard let arView else { return }
+        let eixo = simd_length(direcao) > 1e-9 ? simd_normalize(direcao) : SIMD2<Double>(1, 0)
+        for linha in 0..<quantidadeLinhas {
+            let indices = linhasDasPlantas.enumerated().compactMap { indice, valor in
+                valor == linha ? indice : nil
+            }
+            let ordenados = indices.sorted { simd_dot(plano[$0], eixo) < simd_dot(plano[$1], eixo) }
+            guard ordenados.count >= 2 else { continue }
+            for par in zip(ordenados, ordenados.dropFirst()) {
+                let cm = abs(simd_dot(plano[par.1] - plano[par.0], eixo)) * 100
+                guard cm >= 1 else { continue }
+                let (ancora, rotulo) = FabricaCena.linha(de: pontos[par.0], ate: pontos[par.1], distanciaCm: cm)
+                arView.scene.addAnchor(ancora)
+                linhas.append(ancora)
                 rotulos.append(rotulo)
             }
         }

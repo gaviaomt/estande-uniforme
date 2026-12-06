@@ -45,7 +45,7 @@ struct CapturaHospedeira: View {
     private var conteudo: some View {
         switch tela {
         case .inicio:
-            ConteudoPrincipal()
+            ConteudoPrincipal(rascunho: .captura)
         case .historico:
             ConteudoPrincipal(abaInicial: 1)
         case .criterio:
@@ -56,7 +56,11 @@ struct CapturaHospedeira: View {
             NavigationStack {
                 MedicaoManualTela(
                     config: configuracaoExemplo,
-                    espacamentosIniciais: [28, 31, 14, 48, 27, 30],
+                    espacamentosIniciaisPorLinha: [
+                        [6.8, 7.2, 7.4, 3.1, 11.8],
+                        [7.0, 6.5, 8.0, 7.1],
+                        [7.3, 6.9, 12.5, 7.6]
+                    ],
                     aoSalvar: { _ in }
                 )
             }
@@ -70,27 +74,45 @@ struct CapturaHospedeira: View {
     }
 
     private var configuracaoExemplo: ConfiguracaoAmostra {
-        ConfiguracaoAmostra(
-            nome: "Talhão norte",
-            xrefCm: 30,
+        let sementes = 14.0
+        let xref = AvaliadorEstande.xrefCm(aPartirDePlantasPorMetro: sementes) ?? (100 / sementes)
+        return ConfiguracaoAmostra(
+            nome: "TMG 2383",
+            xrefCm: xref,
             espacamentoEntreLinhasCm: 45,
-            plantasPorMetroAlvo: nil,
-            registrarLocalizacao: false
+            plantasPorMetroAlvo: sementes,
+            registrarLocalizacao: false,
+            variedade: "TMG 2383",
+            sementesPorMetro: sementes,
+            quantidadeLinhas: 3
         )
     }
 
     private func semear() -> UUID {
+        let sementes = 14.0
+        let xref = AvaliadorEstande.xrefCm(aPartirDePlantasPorMetro: sementes) ?? (100 / sementes)
         let amostra = Amostra(
-            nome: "Talhão norte",
-            xrefCm: 30,
+            nome: "TMG 2383",
+            xrefCm: xref,
             espacamentoEntreLinhasCm: 45,
+            plantasPorMetroAlvo: sementes,
             origem: OrigemMedicao.manual,
             usouLiDAR: false,
+            variedade: "TMG 2383",
+            sementesPorMetro: sementes,
+            quantidadeLinhas: 3,
             criadaEm: Date(timeIntervalSince1970: 1_700_000_000)
         )
         contexto.insert(amostra)
-        for (indice, cm) in [28.0, 31, 14, 48, 27, 30, 33, 9, 45].enumerated() {
-            amostra.medicoes.append(Medicao(ordem: indice + 1, espacamentoCm: cm))
+        let porLinha: [[Double]] = [
+            [6.8, 7.2, 7.4, 3.1, 11.8],
+            [7.0, 6.5, 8.0, 7.1],
+            [7.3, 6.9, 12.5, 7.6]
+        ]
+        for (indiceLinha, grupo) in porLinha.enumerated() {
+            for (indice, cm) in grupo.enumerated() {
+                amostra.medicoes.append(Medicao(ordem: indice + 1, espacamentoCm: cm, linha: indiceLinha + 1))
+            }
         }
         try? contexto.save()
         return amostra.identificador

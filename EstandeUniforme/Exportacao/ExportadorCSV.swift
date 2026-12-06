@@ -2,12 +2,17 @@ import Foundation
 
 struct DadosExportacao: Equatable {
     var nome: String
+    var variedade: String = ""
+    var sementesPorMetro: Double = 0
+    var quantidadeLinhas: Int = 1
     var data: Date
     var origem: String
     var usouLiDAR: Bool
     var latitude: Double?
     var longitude: Double?
     var resumo: ResumoEstande
+    /// Linha de cada espaçamento do resumo, na mesma ordem. Vazio significa linha 1.
+    var linhasDosEspacamentos: [Int] = []
 }
 
 enum ExportadorCSV {
@@ -16,16 +21,27 @@ enum ExportadorCSV {
         iso.formatOptions = [.withInternetDateTime]
         let resumo = dados.resumo
         var linhas: [String] = []
-        linhas.append("ordem;espacamento_cm;classe")
+        linhas.append("linha;ordem;espacamento_cm;classe")
+        var ordemNaLinha: [Int: Int] = [:]
         for item in resumo.espacamentos {
+            let linha: Int
+            if dados.linhasDosEspacamentos.indices.contains(item.ordem - 1) {
+                linha = dados.linhasDosEspacamentos[item.ordem - 1]
+            } else {
+                linha = 1
+            }
+            ordemNaLinha[linha, default: 0] += 1
             linhas.append(
-                "\(item.ordem);\(FormatoCampo.numeroCSV(item.valorCm, casas: 1));\(item.classe.rawValue)"
+                "\(linha);\(ordemNaLinha[linha] ?? 1);\(FormatoCampo.numeroCSV(item.valorCm, casas: 1));\(item.classe.rawValue)"
             )
         }
         linhas.append("")
         linhas.append("campo;valor")
         let pares: [(String, String)] = [
             ("nome", dados.nome),
+            ("variedade", dados.variedade),
+            ("sementes_por_metro", FormatoCampo.numeroCSV(dados.sementesPorMetro, casas: 1)),
+            ("quantidade_linhas", "\(max(dados.quantidadeLinhas, 1))"),
             ("data", iso.string(from: dados.data)),
             ("origem", dados.origem),
             ("usou_lidar", dados.usouLiDAR ? "sim" : "nao"),

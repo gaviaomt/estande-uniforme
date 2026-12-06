@@ -66,6 +66,9 @@ struct ResultadosView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 cabecalho(amostra, resumo: resumo)
+                if amostra.quantidadeLinhas > 1 || amostra.espacamentosPorLinha().count > 1 {
+                    blocoLinhas(amostra)
+                }
                 if let aviso = AvaliadorEstande.avisoTamanho(quantidadeEspacamentos: resumo.espacamentos.count) {
                     Text(aviso)
                         .font(.footnote)
@@ -88,12 +91,69 @@ struct ResultadosView: View {
         }
     }
 
+    private func blocoLinhas(_ amostra: Amostra) -> some View {
+        let grupos = amostra.espacamentosPorLinha()
+        let (linhas, combinado) = AvaliadorEstande.resumosPorLinha(
+            espacamentosPorLinha: grupos,
+            xrefCm: amostra.xrefCm,
+            espacamentoEntreLinhasCm: amostra.espacamentoEntreLinhasCm
+        )
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Por linha")
+                .font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(linhas.enumerated()), id: \.offset) { indice, resumo in
+                        cartaoResumo("Linha \(indice + 1)", resumo: resumo, cor: CoresCampo.linha(indice))
+                    }
+                    cartaoResumo("Combinado", resumo: combinado, cor: CoresCampo.folhaEscura)
+                }
+            }
+            Text("O combinado junta os espaçamentos de todas as linhas.")
+                .font(.caption2)
+                .foregroundStyle(CoresCampo.tintaSuave)
+        }
+    }
+
+    private func cartaoResumo(_ titulo: String, resumo: ResumoEstande, cor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(titulo)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(cor)
+            if resumo.espacamentos.isEmpty {
+                Text("Sem espaçamento")
+                    .font(.caption)
+                    .foregroundStyle(CoresCampo.tintaSuave)
+            } else {
+                Text("CV \(FormatoCampo.percentual(resumo.cvPercent))")
+                Text("Normais \(FormatoCampo.percentual(resumo.percentualNormais))")
+                Text("Duplas \(resumo.totalDuplas) · falhas \(resumo.totalFalhas)")
+                Text("\(FormatoCampo.plantasPorMetro(resumo.plantasPorMetro)) pl/m")
+                Text("\(FormatoCampo.populacao(resumo.populacaoPorHectare)) /ha")
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .padding(12)
+        .frame(width: 148, alignment: .leading)
+        .background(CoresCampo.cartao, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     private func cabecalho(_ amostra: Amostra, resumo: ResumoEstande) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SeloQualidade(qualidade: resumo.qualidade)
             Text(amostra.nome)
                 .font(.title2.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
+            if !amostra.variedade.isEmpty, amostra.variedade.caseInsensitiveCompare(amostra.nome) != .orderedSame {
+                Text(amostra.variedade)
+                    .font(.headline)
+                    .foregroundStyle(CoresCampo.folha)
+            }
+            if amostra.sementesInformadas > 0 {
+                Text("\(FormatoCampo.numeroCSV(amostra.sementesInformadas, casas: 1)) sementes/m · Xref \(FormatoCampo.cm(amostra.xrefCm)) cm")
+                    .font(.subheadline)
+                    .monospacedDigit()
+            }
             Text(FormatoCampo.data(amostra.criadaEm))
                 .font(.subheadline)
                 .foregroundStyle(CoresCampo.tintaSuave)
@@ -103,9 +163,9 @@ struct ResultadosView: View {
                 .font(.caption)
                 .foregroundStyle(CoresCampo.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
-            if let ppm = amostra.plantasPorMetroAlvo {
-                Text("Alvo informado como \(FormatoCampo.plantasPorMetro(ppm)) plantas/m.")
-                    .font(.caption)
+            if amostra.quantidadeLinhas > 1 {
+                Text("\(amostra.quantidadeLinhas) linhas · \(FormatoCampo.cm(amostra.espacamentoEntreLinhasCm)) cm entre elas")
+                    .font(.subheadline)
                     .foregroundStyle(CoresCampo.tintaSuave)
             }
             if let latitude = amostra.latitude, let longitude = amostra.longitude {

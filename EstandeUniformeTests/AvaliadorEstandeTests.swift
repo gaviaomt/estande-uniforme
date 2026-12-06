@@ -169,4 +169,31 @@ final class AvaliadorEstandeTests: XCTestCase {
         XCTAssertTrue(AvaliadorEstande.avisoTamanho(quantidadeEspacamentos: 24)?.contains("25") == true)
         XCTAssertNil(AvaliadorEstande.avisoTamanho(quantidadeEspacamentos: 25))
     }
+
+    func testResumoPorLinhaECombinadoPooled() {
+        let (linhas, combinado) = AvaliadorEstande.resumosPorLinha(
+            espacamentosPorLinha: [
+                [20, 30, 40],
+                [10, 10, 10]
+            ],
+            xrefCm: 20,
+            espacamentoEntreLinhasCm: 45
+        )
+        XCTAssertEqual(linhas.count, 2)
+        XCTAssertEqual(linhas[0].mediaCm, 30, accuracy: 0.001)
+        XCTAssertEqual(linhas[0].totalNormais, 2)
+        XCTAssertEqual(linhas[0].totalFalhas, 1)
+        XCTAssertEqual(linhas[1].cvPercent, 0, accuracy: 0.001)
+        XCTAssertEqual(linhas[1].percentualNormais, 0, accuracy: 0.001)
+        let pooled = AvaliadorEstande.resumir(
+            espacamentosCm: [20, 30, 40, 10, 10, 10],
+            xrefCm: 20,
+            espacamentoEntreLinhasCm: 45
+        )
+        XCTAssertEqual(combinado.mediaCm, pooled.mediaCm, accuracy: 0.001)
+        XCTAssertEqual(combinado.totalDuplas, pooled.totalDuplas)
+        XCTAssertEqual(combinado.totalFalhas, pooled.totalFalhas)
+        XCTAssertEqual(combinado.totalNormais, pooled.totalNormais)
+        XCTAssertEqual(combinado.plantasPorMetro, pooled.plantasPorMetro, accuracy: 0.001)
+    }
 }
