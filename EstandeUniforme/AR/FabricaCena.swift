@@ -15,7 +15,7 @@ enum FabricaCena {
             materials: [UnlitMaterial(color: folha)]
         )
         let anel = ModelEntity(
-            mesh: .generateCylinder(height: 0.003, radius: 0.028),
+            mesh: malhaCilindro(altura: 0.003, raio: 0.028),
             materials: [UnlitMaterial(color: .white)]
         )
         anel.position.y = 0.002
@@ -112,6 +112,52 @@ enum FabricaCena {
         let suporte = Entity()
         suporte.addChild(miolo)
         return suporte
+    }
+
+    /// Disco cilíndrico montado na mão. `MeshResource.generateCylinder` só existe no iOS 18,
+    /// e o app continua com alvo iOS 17.
+    private static func malhaCilindro(altura: Float, raio: Float, fatias: Int = 28) -> MeshResource {
+        var posicoes: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        let meia = altura / 2
+        let centroTopo = UInt32(fatias * 2)
+        let centroBase = centroTopo + 1
+
+        for indice in 0..<fatias {
+            let angulo = Float(indice) / Float(fatias) * 2 * .pi
+            let x = cos(angulo) * raio
+            let z = sin(angulo) * raio
+            posicoes.append(SIMD3(x, meia, z))
+            posicoes.append(SIMD3(x, -meia, z))
+        }
+        posicoes.append(SIMD3(0, meia, 0))
+        posicoes.append(SIMD3(0, -meia, 0))
+
+        for indice in 0..<fatias {
+            let proximo = (indice + 1) % fatias
+            let topo0 = UInt32(indice * 2)
+            let base0 = topo0 + 1
+            let topo1 = UInt32(proximo * 2)
+            let base1 = topo1 + 1
+            indices.append(contentsOf: [
+                topo0, base0, topo1,
+                topo1, base0, base1,
+                topo0, topo1, base0,
+                topo1, base1, base0,
+                centroTopo, topo0, topo1,
+                centroTopo, topo1, topo0,
+                centroBase, base0, base1,
+                centroBase, base1, base0
+            ])
+        }
+
+        var descritor = MeshDescriptor(name: "cilindro")
+        descritor.positions = MeshBuffer(posicoes)
+        descritor.primitives = .triangles(indices)
+        if let malha = try? MeshResource.generate(from: [descritor]) {
+            return malha
+        }
+        return .generateBox(width: raio * 2, height: altura, depth: raio * 2)
     }
 
     private static func quaternion(de origem: SIMD3<Float>, para destino: SIMD3<Float>) -> simd_quatf {

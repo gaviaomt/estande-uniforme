@@ -1,12 +1,34 @@
 #!/usr/bin/env python3
 """Print the UDID of an available iOS Simulator, or nothing if none exist.
 
-Prefers an iPhone. The workflow treats empty output as "skip tests".
+Prefers iPhone 17 Pro Max on the newest iOS runtime, then any iPhone Pro Max,
+then any iPhone. Empty stdout means the workflow should skip tests.
 """
 
 import json
+import re
 import subprocess
 import sys
+
+
+def runtime_key(runtime: str) -> tuple[int, int]:
+    match = re.search(r"iOS-(\d+)(?:-(\d+))?", runtime)
+    if not match:
+        return (0, 0)
+    major = int(match.group(1))
+    minor = int(match.group(2) or 0)
+    return (major, minor)
+
+
+def rank(name: str) -> int:
+    lowered = name.lower()
+    if lowered == "iphone 17 pro max":
+        return 3
+    if "pro max" in lowered and "iphone" in lowered:
+        return 2
+    if "iphone" in lowered:
+        return 1
+    return 0
 
 
 def main() -> int:
@@ -15,31 +37,27 @@ def main() -> int:
         text=True,
     )
     data = json.loads(raw)
-    iphones = []
-    others = []
+    candidates = []
     for runtime, devices in data.get("devices", {}).items():
-        runtime_l = runtime.lower()
-        if "ios" not in runtime_l:
+        if "ios" not in runtime.lower():
             continue
         for device in devices:
             if not device.get("isAvailable", True):
                 continue
             name = device.get("name", "")
             udid = device.get("udid", "")
-            if not udid:
+            if not name or not udid:
                 continue
-            entry = (runtime, name, udid)
-            if "iphone" in name.lower():
-                iphones.append(entry)
-            else:
-                others.append(entry)
+            candidates.append((rank(name), runtime_key(runtime), name, runtime, udid))
 
-    chosen = iphones[-1] if iphones else (others[-1] if others else None)
-    if chosen is None:
+    if not candidates:
         print("No available iOS Simulator.", file=sys.stderr)
         return 0
 
-    runtime, name, udid = chosen
+    # Prefer a phone. An iPad-only list is still a simulator, so tests can try it.
+    phones = [item for item in candidates if item[0] > 0]
+    pool = phones or candidates
+    _, _, name, runtime, udid = max(pool, key=lambda item: (item[0], item[1], item[2]))
     print(f"Chosen simulator: {name} ({runtime}) {udid}", file=sys.stderr)
     print(udid)
     return 0

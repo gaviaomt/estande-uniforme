@@ -70,7 +70,7 @@ jobs:
             test \
             -project EstandeUniforme.xcodeproj \
             -scheme EstandeUniforme \
-            -destination "platform=iOS Simulator,id=${UDID}" \
+            -destination "platform=iOS Simulator,id=${UDID},arch=arm64" \
             -configuration Debug \
             | tee xcodebuild-test.log \
             | xcpretty
