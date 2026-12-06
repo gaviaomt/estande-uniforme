@@ -1,0 +1,84 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  device-build:
+    name: iOS device build
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: bash .github/workflows/select-xcode.sh
+
+      - name: Build for generic iOS device
+        run: |
+          set -euo pipefail
+          if ! command -v xcpretty >/dev/null 2>&1; then
+            gem install xcpretty --no-document || sudo gem install xcpretty --no-document
+          fi
+          set -o pipefail
+          xcodebuild \
+            -project EstandeUniforme.xcodeproj \
+            -scheme EstandeUniforme \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build \
+            | tee xcodebuild-device.log \
+            | xcpretty
+
+      - name: Upload device build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-device-log
+          path: xcodebuild-device.log
+
+  unit-tests:
+    name: iOS Simulator unit tests
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: bash .github/workflows/select-xcode.sh
+
+      - name: Test on an available iOS Simulator
+        run: |
+          set -euo pipefail
+          if ! command -v xcpretty >/dev/null 2>&1; then
+            gem install xcpretty --no-document || sudo gem install xcpretty --no-document
+          fi
+          UDID="$(python3 .github/workflows/pick-simulator.py)"
+          if [ -z "$UDID" ]; then
+            echo "No iOS Simulator is installed. Skipping unit tests."
+            exit 0
+          fi
+          echo "Using simulator $UDID"
+          xcrun simctl list devices available | sed -n '1,200p'
+          set -o pipefail
+          xcodebuild \
+            test \
+            -project EstandeUniforme.xcodeproj \
+            -scheme EstandeUniforme \
+            -destination "platform=iOS Simulator,id=${UDID}" \
+            -configuration Debug \
+            | tee xcodebuild-test.log \
+            | xcpretty
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-test-log
+          path: xcodebuild-test.log
+
