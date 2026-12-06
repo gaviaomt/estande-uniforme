@@ -43,14 +43,14 @@ final class ExportadorCSVTests: XCTestCase {
         let csv = ExportadorCSV.conteudo(
             DadosExportacao(
                 nome: "Talhão \"A\"; norte",
+                variedade: "TMG 2383",
+                sementesPorMetro: 14.5,
                 data: data,
                 origem: "camera",
                 usouLiDAR: true,
                 latitude: -15.78,
                 longitude: -47.93,
-                resumo: resumo,
-                variedade: "TMG 2383",
-                sementesPorMetro: 14.5
+                resumo: resumo
             )
         )
 
