@@ -25,7 +25,7 @@ struct TelaInicial: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text("Informe a regulagem da plantadeira e a variedade. O app deriva o Xref e separa cada linha em espaçamento normal, dupla e falha.")
                         .font(.subheadline)
                         .foregroundStyle(CoresCampo.tintaSuave)
@@ -222,10 +222,6 @@ struct TelaInicial: View {
 
     private var botoes: some View {
         VStack(spacing: 10) {
-            Text("A distância usada é a horizontal, ao longo de cada linha.")
-                .font(.caption)
-                .foregroundStyle(CoresCampo.tintaSuave)
-                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 caminho.append(Destino.realidadeAumentada(montar()))
             } label: {
