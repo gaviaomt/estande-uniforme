@@ -59,6 +59,8 @@ struct TelaInicial: View {
 
                     atalhosDeLinha
 
+                    caixaAlvo
+
                     seletorDeLinhas
 
                     if let aviso = avisoDeLargura {
@@ -67,8 +69,6 @@ struct TelaInicial: View {
                             .foregroundStyle(CoresCampo.tintaSuave)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    caixaAlvo
 
                     Toggle(isOn: $gps) {
                         VStack(alignment: .leading, spacing: 2) {

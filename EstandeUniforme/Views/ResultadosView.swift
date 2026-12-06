@@ -106,16 +106,16 @@ struct ResultadosView: View {
                     ForEach(Array(linhas.enumerated()), id: \.offset) { indice, resumo in
                         cartaoResumo("Linha \(indice + 1)", resumo: resumo, cor: CoresCampo.linha(indice))
                     }
-                    cartaoResumo("Combinado", resumo: combinado, cor: CoresCampo.folhaEscura)
                 }
             }
+            cartaoResumo("Combinado", resumo: combinado, cor: CoresCampo.folhaEscura, largo: true)
             Text("O combinado junta os espaçamentos de todas as linhas.")
                 .font(.caption2)
                 .foregroundStyle(CoresCampo.tintaSuave)
         }
     }
 
-    private func cartaoResumo(_ titulo: String, resumo: ResumoEstande, cor: Color) -> some View {
+    private func cartaoResumo(_ titulo: String, resumo: ResumoEstande, cor: Color, largo: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(titulo)
                 .font(.subheadline.weight(.bold))
@@ -134,7 +134,8 @@ struct ResultadosView: View {
         }
         .font(.caption.monospacedDigit())
         .padding(12)
-        .frame(width: 148, alignment: .leading)
+        .frame(maxWidth: largo ? .infinity : 150, alignment: .leading)
+        .frame(minWidth: largo ? nil : 132, alignment: .leading)
         .background(CoresCampo.cartao, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
