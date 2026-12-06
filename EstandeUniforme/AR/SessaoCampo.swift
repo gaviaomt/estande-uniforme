@@ -25,7 +25,7 @@ final class SessaoCampo {
     var instrucao = "Aponte o círculo para a base da planta."
     var alerta: String?
 
-    @ObservationIgnored private weak var arView: ARView?
+    @ObservationIgnored private weak var arView: SuperficieAR?
     @ObservationIgnored private var inscricao: (any Cancellable)?
     @ObservationIgnored private var delegadoCoaching: DelegadoCoaching?
     @ObservationIgnored private var pontos: [SIMD3<Float>] = []
