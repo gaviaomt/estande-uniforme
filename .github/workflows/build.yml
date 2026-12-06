@@ -66,12 +66,15 @@ jobs:
           echo "Using simulator $UDID"
           xcrun simctl list devices available | sed -n '1,200p'
           set -o pipefail
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
           xcodebuild \
             test \
             -project EstandeUniforme.xcodeproj \
             -scheme EstandeUniforme \
             -destination "platform=iOS Simulator,id=${UDID},arch=arm64" \
             -configuration Debug \
+            -parallel-testing-enabled NO \
             | tee xcodebuild-test.log \
             | xcpretty
 
@@ -81,4 +84,26 @@ jobs:
         with:
           name: xcodebuild-test-log
           path: xcodebuild-test.log
+
+  screenshots:
+    name: iPhone screenshots
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: bash .github/workflows/select-xcode.sh
+
+      - name: Boot simulator, launch screens, capture PNGs
+        run: bash .github/workflows/capturar-telas.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.png
+          if-no-files-found: warn
 

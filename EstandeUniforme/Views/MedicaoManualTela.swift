@@ -8,6 +8,7 @@ private struct ItemManual: Identifiable {
 
 struct MedicaoManualTela: View {
     let config: ConfiguracaoAmostra
+    var espacamentosIniciais: [Double] = []
     var aoSalvar: (UUID) -> Void
 
     @Environment(\.modelContext) private var contexto
@@ -188,6 +189,9 @@ struct MedicaoManualTela: View {
             Button("Cancelar", role: .cancel) {}
         }
         .onAppear {
+            if itens.isEmpty && !espacamentosIniciais.isEmpty {
+                itens = espacamentosIniciais.map { ItemManual(cm: $0) }
+            }
             if config.registrarLocalizacao { localizador.pedir() }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: itens.count)

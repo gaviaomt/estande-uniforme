@@ -74,12 +74,21 @@ enum ExportadorCSV {
 
     static func gravarTemporario(_ dados: DadosExportacao) throws -> URL {
         let nome = nomeArquivo(nomeAmostra: dados.nome, data: dados.data)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(nome)
+        let pasta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("estande-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        let url = pasta.appendingPathComponent(nome)
         let texto = conteudo(dados)
         guard let bytes = texto.data(using: .utf8) else {
             throw ErroExportacao.codificacao
         }
-        try bytes.write(to: url, options: .atomic)
+        // A gravação atômica no diretório temporário do simulador pode estourar
+        // o tempo da coordenação de arquivos. O arquivo completo já está em memória.
+        do {
+            try bytes.write(to: url, options: .atomic)
+        } catch {
+            try bytes.write(to: url)
+        }
         return url
     }
 

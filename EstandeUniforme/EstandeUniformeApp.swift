@@ -3,28 +3,44 @@ import SwiftUI
 
 @main
 struct EstandeUniformeApp: App {
+    private let captura = CapturaTela.atual
+
     var body: some Scene {
         WindowGroup {
-            ConteudoPrincipal()
-                .environment(\.locale, Locale(identifier: "pt_BR"))
+            Group {
+                if let captura {
+                    CapturaHospedeira(tela: captura)
+                } else {
+                    ConteudoPrincipal()
+                }
+            }
+            .environment(\.locale, Locale(identifier: "pt_BR"))
         }
-        .modelContainer(for: [Amostra.self, Medicao.self], inMemory: false)
+        .modelContainer(for: [Amostra.self, Medicao.self], inMemory: captura != nil)
     }
 }
 
 struct ConteudoPrincipal: View {
+    @State private var aba: Int
+
+    init(abaInicial: Int = 0) {
+        _aba = State(initialValue: abaInicial)
+    }
+
     var body: some View {
-        TabView {
+        TabView(selection: $aba) {
             AbaAvaliar()
                 .tabItem {
                     Label("Avaliar", systemImage: "viewfinder")
                 }
+                .tag(0)
             NavigationStack {
                 HistoricoView()
             }
             .tabItem {
                 Label("Histórico", systemImage: "list.bullet.rectangle")
             }
+            .tag(1)
         }
         .tint(CoresCampo.folha)
     }

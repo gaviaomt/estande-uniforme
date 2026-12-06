@@ -96,8 +96,13 @@ final class ExportadorCSVTests: XCTestCase {
         )
         let url = try ExportadorCSV.gravarTemporario(dados)
         let lido = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertEqual(lido, ExportadorCSV.conteudo(dados))
+        XCTAssertEqual(semMarcaDeOrdem(lido), semMarcaDeOrdem(ExportadorCSV.conteudo(dados)))
         XCTAssertTrue(url.lastPathComponent.hasSuffix(".csv"))
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// `String(contentsOf:)` pode omitir o BOM que o arquivo grava de propósito para o Excel.
+    private func semMarcaDeOrdem(_ texto: String) -> String {
+        texto.hasPrefix("\u{FEFF}") ? String(texto.dropFirst()) : texto
     }
 }
